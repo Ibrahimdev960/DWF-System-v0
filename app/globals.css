@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  --font-sans: 'Geist', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.page-content {
+  padding-top: 56px;
+  padding-bottom: 80px;
+  min-height: 100vh;
+}
+
+::-webkit-scrollbar { display: none; }
+* { -ms-overflow-style: none; scrollbar-width: none; }
+
+input, select, textarea { -webkit-appearance: none; appearance: none; }
