@@ -21,6 +21,9 @@
 /build
 
 # misc
+/users
+/public/sw.js
+/supabase/.temp
 .DS_Store
 *.pem
 

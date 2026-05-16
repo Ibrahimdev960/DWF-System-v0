@@ -8,15 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/Misc'
 import { logDistribution } from '@/modules/beneficiaries/actions'
 import { formatPKR } from '@/lib/utils'
-
-const REGIONS = [
-  { value: '', label: 'Select region' },
-  { value: '11111111-1111-1111-1111-111111111111', label: 'Rawalpindi' },
-  { value: '22222222-2222-2222-2222-222222222222', label: 'Mansehra' },
-  { value: '33333333-3333-3333-3333-333333333333', label: 'Karachi' },
-  { value: '44444444-4444-4444-4444-444444444444', label: 'Desal' },
-  { value: '55555555-5555-5555-5555-555555555555', label: 'Abbottabad' },
-]
+import { REGION_SELECT_OPTIONS } from '@/lib/regions/constants'
 
 const CASE_STATUS_OPTIONS = [
   { value: 'active', label: 'Keep Active — جاری رکھیں' },
@@ -25,9 +17,15 @@ const CASE_STATUS_OPTIONS = [
 
 interface DistributionPageProps {
   campaigns: { id: string; title_en: string }[]
+  lockedRegionId: string | null
+  lockedRegionName: string | null
 }
 
-export default function DistributionsPageClient({ campaigns }: DistributionPageProps) {
+export default function DistributionsPageClient({
+  campaigns,
+  lockedRegionId,
+  lockedRegionName,
+}: DistributionPageProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const caseId = searchParams.get('case')
@@ -100,7 +98,16 @@ export default function DistributionsPageClient({ campaigns }: DistributionPageP
           </p>
         </div>
 
+        {lockedRegionName && (
+          <div className="mb-4 px-3 py-2.5 bg-red-50 border border-red-100 rounded-xl">
+            <p className="text-xs text-red-800">
+              Distribution will be recorded for <strong>{lockedRegionName}</strong>
+            </p>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
+          {lockedRegionId && <input type="hidden" name="region_id" value={lockedRegionId} />}
           <Input
             label="Amount Distributed (PKR)"
             name="amount_pkr"
@@ -125,11 +132,9 @@ export default function DistributionsPageClient({ campaigns }: DistributionPageP
             placeholder="No campaign"
             options={campaigns.map(c => ({ value: c.id, label: c.title_en }))}
           />
-          <Select
-            label="Region"
-            name="region_id"
-            options={REGIONS}
-          />
+          {!lockedRegionId && (
+            <Select label="Region" name="region_id" options={REGION_SELECT_OPTIONS} />
+          )}
           <Select
             label="Update Case Status"
             name="case_status"

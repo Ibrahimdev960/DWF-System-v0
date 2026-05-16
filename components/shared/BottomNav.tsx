@@ -1,4 +1,5 @@
 'use client'
+import { memo, useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -37,16 +38,19 @@ interface BottomNavProps {
   role: Role
 }
 
-export function BottomNav({ role }: BottomNavProps) {
+export const BottomNav = memo(function BottomNav({ role }: BottomNavProps) {
   const pathname = usePathname()
 
-  const tabs = [
-    { path: '/', label: 'Home' },
-    { path: '/campaigns', label: 'Campaigns' },
-    ...(canAccessCases(role) ? [{ path: '/cases', label: 'Cases' }] : []),
-    { path: '/members', label: 'Members' },
-    { path: '/profile', label: 'Profile' },
-  ]
+  const tabs = useMemo(
+    () => [
+      { path: '/', label: 'Home' },
+      { path: '/campaigns', label: 'Campaigns' },
+      ...(canAccessCases(role) ? [{ path: '/cases', label: 'Cases' }] : []),
+      { path: '/members', label: 'Members' },
+      { path: '/profile', label: 'Profile' },
+    ],
+    [role]
+  )
 
   return (
     <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-mobile bg-white border-t border-gray-100 z-40">
@@ -70,4 +74,4 @@ export function BottomNav({ role }: BottomNavProps) {
       </div>
     </nav>
   )
-}
+})

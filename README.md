@@ -16,9 +16,14 @@ Go to Supabase Dashboard → SQL Editor and run in order:
 - `supabase/migrations/001_initial_schema.sql`
 - `supabase/migrations/002_rls_policies.sql`
 - `supabase/migrations/003_seed_data.sql`
+- `supabase/migrations/004_auth_auto_confirm_email.sql` (documentation only on hosted — see below)
+
+**Required (Dashboard):** **Authentication → Providers → Email** → enable Email → turn **Confirm email** **OFF** → Save. Users sign in with **username + password** only (no real email; usernames map internally to `username@dwf.local`).
+
+**Note:** DWF member task board uses table `member_tasks` (not `tasks`) so it does not conflict with other apps on the same Supabase project.
 
 ### 3. First admin setup
-After migrations, sign in with your phone. Then in Supabase Dashboard → Table Editor → members:
+**Option A — Dashboard:** **Authentication → Users → Add user** with email `ameer@dwf.local` and a password (login username is `ameer`). **Option B — App:** Register at `/login` with username `ameer`, complete onboarding, then in **Table Editor → members** set that user’s row: `is_approved` = true, `role` = `ameer`.
 - Set `is_approved` = true
 - Set `role` = ameer
 

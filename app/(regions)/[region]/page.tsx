@@ -5,24 +5,26 @@ import { StatCard } from '@/components/ui/StatCard'
 import { Card } from '@/components/ui/Card'
 import { CampaignProgress } from '@/components/ui/ProgressBar'
 import { formatPKR } from '@/lib/utils'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
+import { REGION_BY_SLUG, getRegionDashboardHref } from '@/lib/regions/constants'
+import { getRegionScope } from '@/lib/auth/region-scope'
+import Link from 'next/link'
+import { Button } from '@/components/ui/Button'
 
-const REGION_MAP: Record<string, { id: string; nameEn: string; nameUr: string }> = {
-  rawalpindi: { id: '11111111-1111-1111-1111-111111111111', nameEn: 'Rawalpindi', nameUr: 'راولپنڈی' },
-  mansehra:   { id: '22222222-2222-2222-2222-222222222222', nameEn: 'Mansehra',   nameUr: 'مانسہرہ' },
-  karachi:    { id: '33333333-3333-3333-3333-333333333333', nameEn: 'Karachi',    nameUr: 'کراچی' },
-  desal:      { id: '44444444-4444-4444-4444-444444444444', nameEn: 'Desal',      nameUr: 'دیسال' },
-  abbottabad: { id: '55555555-5555-5555-5555-555555555555', nameEn: 'Abbottabad', nameUr: 'ایبٹ آباد' },
-}
-
-export default async function RegionalDashboardPage({ params }: { params: { region: string } }) {
-  const region = REGION_MAP[params.region.toLowerCase()]
+export default async function RegionalDashboardPage(props: PageProps<'/[region]'>) {
+  const { region: regionSlug } = await props.params
+  const region = REGION_BY_SLUG[regionSlug.toLowerCase()]
   if (!region) notFound()
 
-  const [member, supabase] = await Promise.all([
-    getCurrentMember(),
-    createServerClient(),
-  ])
+  const member = await getCurrentMember()
+  if (!member) redirect('/login')
+
+  const scope = getRegionScope(member)
+  if (scope.isScoped && scope.regionId !== region.id) {
+    redirect(scope.dashboardPath ?? '/')
+  }
+
+  const supabase = await createServerClient()
 
   const [membersRes, casesRes, distributionsRes, campaignsRes] = await Promise.all([
     supabase.from('members').select('id', { count: 'exact' }).eq('region_id', region.id).eq('is_approved', true),
@@ -33,7 +35,7 @@ export default async function RegionalDashboardPage({ params }: { params: { regi
 
   const totalMembers = membersRes.count ?? 0
   const activeCases = (casesRes.data ?? []).filter(c => c.status === 'active').length
-  const totalDistributed = (distributionsRes.data ?? []).reduce((s, d) => s + d.amount_pkr, 0)
+  const totalDistributed = (distributionsRes.data ?? []).reduce((s, d) => s + Number(d.amount_pkr), 0)
   const activeCampaigns = campaignsRes.data ?? []
 
   return (
@@ -43,6 +45,21 @@ export default async function RegionalDashboardPage({ params }: { params: { regi
       <div className="pt-3 pb-4">
         <h1 className="text-2xl font-bold text-gray-900">{region.nameEn}</h1>
         <p className="text-sm text-gray-500" dir="rtl">{region.nameUr}</p>
+      </div>
+
+      <div className="flex gap-2 mb-4">
+        <Link href="/cases" className="flex-1">
+          <Button variant="outline" fullWidth size="sm">
+            View Cases
+          </Button>
+        </Link>
+        {scope.isScoped && (
+          <Link href="/cases/new" className="flex-1">
+            <Button fullWidth size="sm">
+              + New Case
+            </Button>
+          </Link>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 mb-5">
@@ -56,7 +73,7 @@ export default async function RegionalDashboardPage({ params }: { params: { regi
         />
       </div>
 
-      {activeCampaigns.length > 0 && (
+      {activeCampaigns.length > 0 ? (
         <div>
           <h2 className="font-semibold text-gray-900 mb-3">Active Campaigns</h2>
           <div className="space-y-3">
@@ -73,9 +90,7 @@ export default async function RegionalDashboardPage({ params }: { params: { regi
             ))}
           </div>
         </div>
-      )}
-
-      {activeCampaigns.length === 0 && (
+      ) : (
         <Card className="text-center py-8">
           <p className="text-gray-400 text-sm">No active campaigns in this region</p>
         </Card>

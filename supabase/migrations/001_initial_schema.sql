@@ -91,8 +91,8 @@ CREATE TABLE IF NOT EXISTS distributions (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Tasks
-CREATE TABLE IF NOT EXISTS tasks (
+-- Member tasks (named member_tasks — public.tasks may exist for another app feature)
+CREATE TABLE IF NOT EXISTS member_tasks (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
   description TEXT,
@@ -132,16 +132,32 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Indexes
+-- Repair partial runs (only when table already exists but columns are missing)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'cases') THEN
+    ALTER TABLE public.cases ADD COLUMN IF NOT EXISTS assigned_to UUID REFERENCES members(id);
+    ALTER TABLE public.cases ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES members(id);
+  END IF;
+END $$;
+
+-- Indexes (skip if parent table missing — run CREATE TABLE blocks above first)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'cases') THEN
+    CREATE INDEX IF NOT EXISTS idx_cases_region ON public.cases(region_id);
+    CREATE INDEX IF NOT EXISTS idx_cases_assigned_to ON public.cases(assigned_to);
+  END IF;
+END $$;
+
+-- Indexes (tables that must exist from this migration)
 CREATE INDEX IF NOT EXISTS idx_members_role ON members(role);
 CREATE INDEX IF NOT EXISTS idx_members_region ON members(region_id);
 CREATE INDEX IF NOT EXISTS idx_donations_campaign ON donations(campaign_id);
 CREATE INDEX IF NOT EXISTS idx_donations_recorded_by ON donations(recorded_by);
-CREATE INDEX IF NOT EXISTS idx_cases_region ON cases(region_id);
-CREATE INDEX IF NOT EXISTS idx_cases_assigned_to ON cases(assigned_to);
-CREATE INDEX IF NOT EXISTS idx_tasks_assigned_to ON tasks(assigned_to);
 CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_id, is_read);
 CREATE INDEX IF NOT EXISTS idx_blood_donors_blood_group ON blood_donors(blood_group, is_available);
+CREATE INDEX IF NOT EXISTS idx_member_tasks_assigned_to ON member_tasks(assigned_to);
 
 -- Updated_at trigger function
 CREATE OR REPLACE FUNCTION update_updated_at()
@@ -164,6 +180,6 @@ CREATE OR REPLACE TRIGGER cases_updated_at
   BEFORE UPDATE ON cases
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
-CREATE OR REPLACE TRIGGER tasks_updated_at
-  BEFORE UPDATE ON tasks
+CREATE OR REPLACE TRIGGER member_tasks_updated_at
+  BEFORE UPDATE ON member_tasks
   FOR EACH ROW EXECUTE FUNCTION update_updated_at();

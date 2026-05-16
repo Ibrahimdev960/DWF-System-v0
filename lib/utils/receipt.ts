@@ -10,6 +10,16 @@ export interface ReceiptData {
   region: string
 }
 
+function formatChannelLabel(channel: string): string {
+  const labels: Record<string, string> = {
+    easypaisa: 'Easypaisa',
+    jazzcash: 'JazzCash',
+    bank_transfer: 'Bank Transfer',
+    cash: 'Cash',
+  }
+  return labels[channel] ?? channel.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+}
+
 export async function generateReceiptPDF(data: ReceiptData): Promise<void> {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' })
@@ -42,7 +52,7 @@ export async function generateReceiptPDF(data: ReceiptData): Promise<void> {
   const rows = [
     ['Donor', data.donorName ?? 'Anonymous'],
     ['Amount', `PKR ${data.amountPkr.toLocaleString()}`],
-    ['Channel', data.channel.replace('_', ' ').toUpperCase()],
+    ['Channel', formatChannelLabel(data.channel)],
     ['Campaign', data.campaignTitle],
     ['Region', data.region],
     ['Date', new Date(data.donatedAt).toLocaleDateString('en-PK', { year: 'numeric', month: 'long', day: 'numeric' })],

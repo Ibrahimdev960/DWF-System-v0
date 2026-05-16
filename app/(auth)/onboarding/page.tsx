@@ -52,6 +52,14 @@ export default function OnboardingPage() {
           required
         />
         <Input
+          label="Contact Phone Number"
+          name="phone"
+          type="tel"
+          placeholder="03XX XXXXXXX"
+          required
+          hint="Pakistani number (03XX format) — for member directory"
+        />
+        <Input
           label="Full Name (Urdu — اختیاری)"
           name="full_name_ur"
           placeholder="عبدالواحد"

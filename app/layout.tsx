@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Geist } from 'next/font/google'
 import './globals.css'
 import { LangProvider } from '@/components/shared/LangProvider'
+import { AppProviders } from '@/app/providers'
 
 const geist = Geist({ variable: '--font-sans', subsets: ['latin'] })
 
@@ -31,9 +32,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="bg-gray-100 antialiased min-h-screen">
         <div className="min-h-screen mx-auto max-w-mobile relative bg-gray-50 shadow-2xl shadow-black/10">
-          <LangProvider>
-            {children}
-          </LangProvider>
+          <AppProviders>
+            <LangProvider>
+              {children}
+            </LangProvider>
+          </AppProviders>
         </div>
       </body>
     </html>

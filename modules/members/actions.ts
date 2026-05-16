@@ -1,8 +1,13 @@
 'use server'
+import { cache } from 'react'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { getAuthUser } from '@/lib/supabase/cached-auth'
 import { revalidatePath } from 'next/cache'
 import type { Role } from '@/lib/supabase/types'
+import { fetchMemberTasks } from '@/lib/data/member-tasks'
+import { fetchNotifications } from '@/lib/data/notifications'
+import { getCurrentMember } from '@/modules/auth/actions'
 
 export async function getMembers() {
   const supabase = await createServerClient()
@@ -17,8 +22,10 @@ export async function getMembers() {
 }
 
 export async function getPendingMembers() {
-  const supabase = await createServerClient()
-  const { data, error } = await supabase
+  await requireAmeer()
+  // RLS only exposes approved members to normal clients; ameer needs pending rows too
+  const admin = createAdminClient()
+  const { data, error } = await admin
     .from('members')
     .select('*, regions(name_en)')
     .eq('is_approved', false)
@@ -28,7 +35,40 @@ export async function getPendingMembers() {
   return data ?? []
 }
 
+async function requireAmeer() {
+  const member = await getCurrentMember()
+  if (!member || member.role !== 'ameer') throw new Error('Unauthorized')
+  return member
+}
+
+export async function rejectMember(memberId: string) {
+  await requireAmeer()
+  const admin = createAdminClient()
+
+  const { error: memberError } = await admin.from('members').delete().eq('id', memberId)
+  if (memberError) throw new Error(memberError.message)
+
+  const { error: authError } = await admin.auth.admin.deleteUser(memberId)
+  if (authError) throw new Error(authError.message)
+
+  revalidatePath('/admin/users')
+}
+
+export async function getAssignableMembers() {
+  const supabase = await createServerClient()
+  const { data, error } = await supabase
+    .from('members')
+    .select('id, full_name_en, role, region_id, regions(name_en)')
+    .eq('is_approved', true)
+    .in('role', ['field_coordinator', 'regional_naib', 'committee_member', 'ameer'])
+    .order('full_name_en')
+
+  if (error) throw new Error(error.message)
+  return data ?? []
+}
+
 export async function approveMember(memberId: string) {
+  await requireAmeer()
   const admin = createAdminClient()
   const { error } = await admin
     .from('members')
@@ -51,6 +91,7 @@ export async function approveMember(memberId: string) {
 }
 
 export async function updateMemberRole(memberId: string, role: Role) {
+  await requireAmeer()
   const admin = createAdminClient()
   const { error } = await admin
     .from('members')
@@ -62,31 +103,18 @@ export async function updateMemberRole(memberId: string, role: Role) {
   revalidatePath('/members')
 }
 
-export async function getTasks(assignedToMe?: boolean) {
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+export const getTasks = cache(async (assignedToMe?: boolean) => {
+  const user = await getAuthUser()
   if (!user) throw new Error('Not authenticated')
-
-  let query = supabase
-    .from('tasks')
-    .select('*, members!tasks_assigned_to_fkey(full_name_en), campaigns(title_en)')
-    .order('due_date', { ascending: true })
-
-  if (assignedToMe) {
-    query = query.eq('assigned_to', user.id)
-  }
-
-  const { data, error } = await query
-  if (error) throw new Error(error.message)
-  return data ?? []
-}
+  return fetchMemberTasks({ assignedToMe: !!assignedToMe, userId: user.id })
+})
 
 export async function createTask(formData: FormData) {
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) throw new Error('Not authenticated')
+  const supabase = await createServerClient()
 
-  const { error } = await supabase.from('tasks').insert({
+  const { error } = await supabase.from('member_tasks').insert({
     title: formData.get('title') as string,
     description: formData.get('description') as string || null,
     assigned_to: formData.get('assigned_to') as string || null,
@@ -116,7 +144,7 @@ export async function createTask(formData: FormData) {
 export async function updateTaskStatus(taskId: string, status: 'pending' | 'in_progress' | 'completed' | 'overdue') {
   const supabase = await createServerClient()
   const { error } = await supabase
-    .from('tasks')
+    .from('member_tasks')
     .update({ status })
     .eq('id', taskId)
 
@@ -124,32 +152,42 @@ export async function updateTaskStatus(taskId: string, status: 'pending' | 'in_p
   revalidatePath('/members/tasks')
 }
 
-export async function getNotifications() {
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+export const getNotifications = cache(async () => {
+  const user = await getAuthUser()
   if (!user) return []
+  return fetchNotifications(user.id)
+})
 
-  const { data, error } = await supabase
+export async function markNotificationRead(notificationId: string) {
+  const user = await getAuthUser()
+  if (!user) throw new Error('Not authenticated')
+
+  const supabase = await createServerClient()
+  const { error } = await supabase
     .from('notifications')
-    .select('*')
+    .update({ is_read: true })
+    .eq('id', notificationId)
     .eq('recipient_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(20)
 
-  if (error) return []
-  return data ?? []
+  if (error) throw new Error(error.message)
+
+  revalidatePath('/')
+  revalidatePath('/notifications')
 }
 
 export async function markNotificationsRead() {
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return
+  const user = await getAuthUser()
+  if (!user) throw new Error('Not authenticated')
 
-  await supabase
+  const supabase = await createServerClient()
+  const { error } = await supabase
     .from('notifications')
     .update({ is_read: true })
     .eq('recipient_id', user.id)
     .eq('is_read', false)
 
+  if (error) throw new Error(error.message)
+
   revalidatePath('/')
+  revalidatePath('/notifications')
 }

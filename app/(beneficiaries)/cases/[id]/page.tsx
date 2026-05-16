@@ -1,6 +1,9 @@
 import { notFound } from 'next/navigation'
 import { getCaseById } from '@/modules/beneficiaries/actions'
 import { getCurrentMember } from '@/modules/auth/actions'
+import { getAssignableMembers } from '@/modules/members/actions'
+import { assertRegionAccess, getRegionScope } from '@/lib/auth/region-scope'
+import { CaseManagementActions } from '@/components/cases/CaseManagementActions'
 import { TopBar } from '@/components/shared/TopBar'
 import { Card } from '@/components/ui/Card'
 import { Badge, StatusBadge } from '@/components/ui/Badge'
@@ -18,10 +21,13 @@ const CATEGORY_CONFIG: Record<string, { label: string; color: string; icon: stri
   other: { label: 'Other', color: 'bg-gray-100 text-gray-600', icon: '📋' },
 }
 
-export default async function CaseDetailPage({ params }: { params: { id: string } }) {
-  const [member, caseData] = await Promise.all([
+export default async function CaseDetailPage(props: PageProps<'/cases/[id]'>) {
+  const { id } = await props.params
+
+  const [member, caseData, assignableMembers] = await Promise.all([
     getCurrentMember(),
-    getCaseById(params.id).catch(() => null),
+    getCaseById(id).catch(() => null),
+    getAssignableMembers().catch(() => []),
   ])
 
   if (!caseData || !member || !hasPermission(member.role, 'cases:read')) {
@@ -32,6 +38,12 @@ export default async function CaseDetailPage({ params }: { params: { id: string 
   const canLog = hasPermission(member.role, 'distributions:log')
   const cat = CATEGORY_CONFIG[caseData.category] ?? CATEGORY_CONFIG.other
   const distributions = (caseData as any).distributions ?? []
+  const regionScope = getRegionScope(member)
+  const canAssign =
+    member.role === 'ameer' ||
+    (member.role === 'regional_naib' && assertRegionAccess(regionScope, caseData.region_id))
+  const canUpdateStatus =
+    canAssign || (member.role === 'field_coordinator' && caseData.assigned_to === member.id)
 
   return (
     <div className="page-content px-4 pb-8">
@@ -71,6 +83,17 @@ export default async function CaseDetailPage({ params }: { params: { id: string 
           </div>
         </Card>
 
+        {(canAssign || canUpdateStatus) && (
+          <CaseManagementActions
+            caseId={id}
+            currentStatus={caseData.status as 'active' | 'completed' | 'closed'}
+            assignedTo={caseData.assigned_to}
+            assignableMembers={assignableMembers}
+            canAssign={canAssign}
+            canUpdateStatus={canUpdateStatus}
+          />
+        )}
+
         {showDescription && caseData.description && (
           <Card className="mb-4">
             <h3 className="text-xs text-gray-400 uppercase tracking-wide mb-2">Private Description</h3>
@@ -105,7 +128,7 @@ export default async function CaseDetailPage({ params }: { params: { id: string 
         )}
 
         {canLog && caseData.status === 'active' && (
-          <Link href={`/distributions?case=${params.id}`}>
+          <Link href={`/distributions?case=${id}`}>
             <Button fullWidth size="lg">Log Distribution</Button>
           </Link>
         )}

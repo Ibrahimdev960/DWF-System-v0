@@ -1,7 +1,17 @@
 'use server'
+import { cache } from 'react'
 import { createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { getAuthUser } from '@/lib/supabase/cached-auth'
 import { revalidatePath } from 'next/cache'
+import { fetchCampaigns } from '@/lib/data/campaigns'
+import type { ReceiptData } from '@/lib/utils/receipt'
+import { getCurrentMember } from '@/modules/auth/actions'
+import { hasPermission } from '@/lib/auth/roles'
+
+export type AddDonationResult = {
+  receipt: ReceiptData
+}
 
 async function generateReceiptNumber(): Promise<string> {
   const admin = createAdminClient()
@@ -13,47 +23,95 @@ async function generateReceiptNumber(): Promise<string> {
   return `DWF-${year}-${seq}`
 }
 
-export async function addDonation(formData: FormData) {
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+export async function addDonation(formData: FormData): Promise<AddDonationResult> {
+  const user = await getAuthUser()
   if (!user) throw new Error('Not authenticated')
+  const supabase = await createServerClient()
 
   const receiptNumber = await generateReceiptNumber()
+  const campaignId = (formData.get('campaign_id') as string) || null
+  const regionId = (formData.get('region_id') as string) || null
+  const amountPkr = Number(formData.get('amount_pkr'))
+  const channel = formData.get('channel') as string
+  const donorName = (formData.get('donor_name') as string) || null
 
-  const { error } = await supabase.from('donations').insert({
-    campaign_id: formData.get('campaign_id') as string || null,
-    amount_pkr: Number(formData.get('amount_pkr')),
-    channel: formData.get('channel') as any,
-    donor_name: formData.get('donor_name') as string || null,
-    donor_phone: formData.get('donor_phone') as string || null,
-    region_id: formData.get('region_id') as string || null,
-    receipt_number: receiptNumber,
-    notes: formData.get('notes') as string || null,
-    recorded_by: user.id,
-  })
+  const { data: inserted, error } = await supabase
+    .from('donations')
+    .insert({
+      campaign_id: campaignId,
+      amount_pkr: amountPkr,
+      channel: channel as 'easypaisa' | 'bank_transfer' | 'cash' | 'jazzcash',
+      donor_name: donorName,
+      donor_phone: (formData.get('donor_phone') as string) || null,
+      region_id: regionId,
+      receipt_number: receiptNumber,
+      notes: (formData.get('notes') as string) || null,
+      recorded_by: user.id,
+    })
+    .select('donated_at')
+    .single()
 
   if (error) throw new Error(error.message)
 
-  // Update campaign collected amount
-  const campaignId = formData.get('campaign_id') as string
-  if (campaignId) {
-    const amount = Number(formData.get('amount_pkr'))
-    await supabase.rpc('increment_campaign_funds', {
-      campaign_id: campaignId,
-      amount: amount,
-    }).throwOnError()
-  }
+  // campaigns.collected_amount_pkr is updated by DB trigger donations_apply_to_campaign
+  // (see supabase/migrations/006_increment_campaign_funds.sql)
+
+  const [campaignRes, regionRes] = await Promise.all([
+    campaignId
+      ? supabase.from('campaigns').select('title_en').eq('id', campaignId).single()
+      : Promise.resolve({ data: null }),
+    regionId
+      ? supabase.from('regions').select('name_en').eq('id', regionId).single()
+      : Promise.resolve({ data: null }),
+  ])
 
   revalidatePath('/donations')
   revalidatePath('/campaigns')
+  if (campaignId) {
+    revalidatePath(`/campaigns/${campaignId}`)
+  }
   revalidatePath('/')
-  return { receiptNumber }
+
+  const receipt: ReceiptData = {
+    receiptNumber,
+    donorName,
+    amountPkr,
+    channel,
+    campaignTitle: campaignRes.data?.title_en ?? 'General Fund',
+    region: regionRes.data?.name_en ?? 'All Regions',
+    donatedAt: inserted.donated_at ?? new Date().toISOString(),
+  }
+
+  return { receipt }
+}
+
+export async function updateCampaignStatus(
+  campaignId: string,
+  status: 'active' | 'completed' | 'cancelled'
+) {
+  const member = await getCurrentMember()
+  if (!member || !hasPermission(member.role, 'campaigns:write')) {
+    throw new Error('Unauthorized')
+  }
+
+  const supabase = await createServerClient()
+  const updates: Record<string, unknown> = { status }
+  if (status === 'completed' || status === 'cancelled') {
+    updates.end_date = new Date().toISOString().split('T')[0]
+  }
+
+  const { error } = await supabase.from('campaigns').update(updates).eq('id', campaignId)
+  if (error) throw new Error(error.message)
+
+  revalidatePath('/campaigns')
+  revalidatePath(`/campaigns/${campaignId}`)
+  revalidatePath('/')
 }
 
 export async function createCampaign(formData: FormData) {
-  const supabase = await createServerClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getAuthUser()
   if (!user) throw new Error('Not authenticated')
+  const supabase = await createServerClient()
 
   const { error } = await supabase.from('campaigns').insert({
     title_en: formData.get('title_en') as string,
@@ -86,16 +144,7 @@ export async function getDonations() {
   return data ?? []
 }
 
-export async function getCampaigns() {
-  const supabase = await createServerClient()
-  const { data, error } = await supabase
-    .from('campaigns')
-    .select('*, regions(name_en, name_ur)')
-    .order('created_at', { ascending: false })
-
-  if (error) throw new Error(error.message)
-  return data ?? []
-}
+export const getCampaigns = cache(fetchCampaigns)
 
 export async function getCampaignById(id: string) {
   const supabase = await createServerClient()
@@ -109,16 +158,20 @@ export async function getCampaignById(id: string) {
   return data
 }
 
-export async function getFundSummary() {
+export const getFundSummary = cache(async () => {
   const supabase = await createServerClient()
-  const [donationsResult, campaignsResult] = await Promise.all([
-    supabase.from('donations').select('amount_pkr'),
-    supabase.from('campaigns').select('families_helped, status'),
+  const [donationsResult, familiesResult, activeCountResult] = await Promise.all([
+    supabase.from('donations').select('amount_pkr.sum()'),
+    supabase.from('campaigns').select('families_helped.sum()'),
+    supabase.from('campaigns').select('*', { count: 'exact', head: true }).eq('status', 'active'),
   ])
 
-  const totalCollected = (donationsResult.data ?? []).reduce((s, d) => s + d.amount_pkr, 0)
-  const totalFamilies = (campaignsResult.data ?? []).reduce((s, c) => s + c.families_helped, 0)
-  const activeCampaigns = (campaignsResult.data ?? []).filter(c => c.status === 'active').length
+  const donationSum = (donationsResult.data?.[0] as { sum: number | null } | undefined)?.sum ?? 0
+  const familiesSum = (familiesResult.data?.[0] as { sum: number | null } | undefined)?.sum ?? 0
 
-  return { totalCollected, totalFamilies, activeCampaigns }
-}
+  return {
+    totalCollected: Number(donationSum),
+    totalFamilies: Number(familiesSum),
+    activeCampaigns: activeCountResult.count ?? 0,
+  }
+})

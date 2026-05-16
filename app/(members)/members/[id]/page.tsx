@@ -6,16 +6,18 @@ import { Card } from '@/components/ui/Card'
 import { RoleBadge } from '@/components/ui/Badge'
 import { formatDate } from '@/lib/utils'
 
-export default async function MemberDetailPage({ params }: { params: { id: string } }) {
+export default async function MemberDetailPage(props: PageProps<'/members/[id]'>) {
+  const { id } = await props.params
+
   const supabase = await createServerClient()
   const [currentMember, { data: profileMember }] = await Promise.all([
     getCurrentMember(),
-    supabase.from('members').select('*, regions(name_en, name_ur)').eq('id', params.id).single(),
+    supabase.from('members').select('*, regions(name_en, name_ur)').eq('id', id).single(),
   ])
 
   if (!profileMember || !currentMember) notFound()
 
-  const isOwnProfile = currentMember.id === params.id
+  const isOwnProfile = currentMember.id === id
 
   return (
     <div className="page-content px-4 pb-8">

@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/Misc'
 import { hasPermission } from '@/lib/auth/roles'
 import { formatDate } from '@/lib/utils'
+import { getRegionScope } from '@/lib/auth/region-scope'
+import { RegionScopeBanner } from '@/components/shared/RegionScopeBanner'
 
 const CATEGORY_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
   widow: { label: 'Widow', color: 'bg-pink-100 text-pink-700', icon: '🤲' },
@@ -33,6 +35,7 @@ export default async function CasesPage() {
     )
   }
 
+  const regionScope = getRegionScope(member)
   const cases = await getCases()
   const active = cases.filter(c => c.status === 'active')
   const completed = cases.filter(c => c.status === 'completed')
@@ -43,6 +46,8 @@ export default async function CasesPage() {
       <TopBar title="Beneficiary Cases" backHref="/" actions={
         canWrite ? <Link href="/cases/new"><Button size="sm">+ New</Button></Link> : undefined
       } />
+
+      <RegionScopeBanner scope={regionScope} />
 
       {/* Privacy notice */}
       <div className="mt-2 mb-4 px-3 py-2 bg-amber-50 border border-amber-100 rounded-xl">

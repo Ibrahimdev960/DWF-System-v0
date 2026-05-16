@@ -9,7 +9,7 @@ ALTER TABLE campaigns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE donations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE distributions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE member_tasks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE blood_donors ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE regions ENABLE ROW LEVEL SECURITY;
@@ -111,20 +111,19 @@ CREATE POLICY "distributions_insert_field" ON distributions FOR INSERT
   WITH CHECK (get_my_role() IN ('ameer','field_coordinator','regional_naib'));
 
 -- ============================================================
--- TASKS
+-- MEMBER TASKS (table: member_tasks — not public.tasks)
 -- ============================================================
--- Members see tasks assigned to them or by them
-CREATE POLICY "tasks_read_own" ON tasks FOR SELECT
+CREATE POLICY "member_tasks_read_own" ON member_tasks FOR SELECT
   USING (
     assigned_to = auth.uid()
     OR assigned_by = auth.uid()
     OR get_my_role() IN ('ameer','regional_naib')
   );
 
-CREATE POLICY "tasks_insert_leaders" ON tasks FOR INSERT
+CREATE POLICY "member_tasks_insert_leaders" ON member_tasks FOR INSERT
   WITH CHECK (get_my_role() IN ('ameer','regional_naib','finance_secretary'));
 
-CREATE POLICY "tasks_update_own" ON tasks FOR UPDATE
+CREATE POLICY "member_tasks_update_own" ON member_tasks FOR UPDATE
   USING (
     assigned_to = auth.uid()
     OR get_my_role() IN ('ameer','regional_naib')

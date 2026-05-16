@@ -113,7 +113,7 @@ export interface Database {
         Insert: Omit<Database['public']['Tables']['distributions']['Row'], 'id' | 'created_at'>
         Update: Partial<Database['public']['Tables']['distributions']['Insert']>
       }
-      tasks: {
+      member_tasks: {
         Row: {
           id: string
           title: string
@@ -126,8 +126,8 @@ export interface Database {
           created_at: string
           updated_at: string
         }
-        Insert: Omit<Database['public']['Tables']['tasks']['Row'], 'id' | 'created_at' | 'updated_at'>
-        Update: Partial<Database['public']['Tables']['tasks']['Insert']>
+        Insert: Omit<Database['public']['Tables']['member_tasks']['Row'], 'id' | 'created_at' | 'updated_at'>
+        Update: Partial<Database['public']['Tables']['member_tasks']['Insert']>
       }
       blood_donors: {
         Row: {

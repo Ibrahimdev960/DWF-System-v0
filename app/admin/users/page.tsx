@@ -1,11 +1,11 @@
-import { getPendingMembers, getMembers, approveMember, updateMemberRole } from '@/modules/members/actions'
+import { getPendingMembers, getMembers, updateMemberRole } from '@/modules/members/actions'
 import { getCurrentMember } from '@/modules/auth/actions'
 import { redirect } from 'next/navigation'
 import { TopBar } from '@/components/shared/TopBar'
 import { Card } from '@/components/ui/Card'
 import { RoleBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { formatDate } from '@/lib/utils'
+import { PendingMemberCard } from '@/components/admin/PendingMemberCard'
 import type { Role } from '@/lib/supabase/types'
 
 const ALL_ROLES: Role[] = [
@@ -30,7 +30,6 @@ export default async function AdminUsersPage() {
     <div className="page-content px-4 pb-8">
       <TopBar title="User Management" backHref="/profile" />
 
-      {/* Pending approvals */}
       {pending.length > 0 && (
         <div className="mt-4 mb-6">
           <div className="flex items-center gap-2 mb-3">
@@ -41,31 +40,7 @@ export default async function AdminUsersPage() {
           </div>
           <div className="space-y-2">
             {pending.map(m => (
-              <Card key={m.id}>
-                <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600 flex-shrink-0">
-                    {(m.full_name_en ?? 'M').charAt(0)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900">{m.full_name_en ?? 'Unnamed'}</p>
-                    <p className="text-xs text-gray-500">{m.phone}</p>
-                    <p className="text-xs text-gray-400">
-                      {(m as any).regions?.name_en ?? 'No region'} · {formatDate(m.created_at)}
-                    </p>
-                  </div>
-                </div>
-                <form
-                  action={async () => {
-                    'use server'
-                    await approveMember(m.id)
-                  }}
-                  className="mt-3"
-                >
-                  <Button type="submit" size="sm" fullWidth>
-                    ✓ Approve Member
-                  </Button>
-                </form>
-              </Card>
+              <PendingMemberCard key={m.id} member={m} />
             ))}
           </div>
         </div>
@@ -73,11 +48,10 @@ export default async function AdminUsersPage() {
 
       {pending.length === 0 && (
         <div className="mt-4 mb-6 p-4 bg-green-50 rounded-2xl text-center">
-          <p className="text-sm text-green-700 font-medium">✓ No pending approvals</p>
+          <p className="text-sm text-green-700 font-medium">No pending approvals</p>
         </div>
       )}
 
-      {/* All approved members with role management */}
       <div>
         <h2 className="font-semibold text-gray-900 mb-3">
           All Members ({approved.length})
@@ -91,12 +65,11 @@ export default async function AdminUsersPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-gray-900 truncate">{m.full_name_en ?? 'Unnamed'}</p>
-                  <p className="text-xs text-gray-400">{(m as any).regions?.name_en ?? 'No region'}</p>
+                  <p className="text-xs text-gray-400">{(m as { regions?: { name_en: string } }).regions?.name_en ?? 'No region'}</p>
                 </div>
                 <RoleBadge role={m.role} />
               </div>
 
-              {/* Role assignment */}
               <form
                 action={async (fd: FormData) => {
                   'use server'

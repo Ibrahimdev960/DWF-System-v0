@@ -1,7 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
 
-const PUBLIC_ROUTES = ['/login', '/onboarding', '/pending-approval']
+const PUBLIC_ROUTES = [
+  '/login',
+  '/onboarding',
+  '/pending-approval',
+  '/forgot-password',
+  '/reset-password',
+]
 
 export async function middleware(req: NextRequest) {
   let response = NextResponse.next({ request: req })

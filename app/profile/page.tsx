@@ -1,18 +1,27 @@
 import { redirect } from 'next/navigation'
 import { getCurrentMember } from '@/modules/auth/actions'
+import { getAuthUser } from '@/lib/supabase/cached-auth'
 import { signOut } from '@/modules/auth/actions'
+import { ChangePasswordForm } from '@/components/profile/ChangePasswordForm'
 import { TopBar } from '@/components/shared/TopBar'
 import { Card } from '@/components/ui/Card'
 import { RoleBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { formatDate } from '@/lib/utils'
 import Link from 'next/link'
+import { getRegionScope } from '@/lib/auth/region-scope'
 
 export default async function ProfilePage() {
-  const member = await getCurrentMember()
+  const [member, authUser] = await Promise.all([getCurrentMember(), getAuthUser()])
   if (!member) redirect('/login')
 
+  const username =
+    (authUser?.user_metadata?.username as string | undefined) ??
+    authUser?.email?.replace(/@dwf\.local$/, '') ??
+    ''
+
   const isAmeer = member.role === 'ameer'
+  const regionScope = getRegionScope(member)
 
   return (
     <div className="page-content px-4 pb-8">
@@ -54,10 +63,34 @@ export default async function ProfilePage() {
         </div>
       </Card>
 
+      {username && (
+        <Card className="mb-4">
+          <h2 className="text-sm font-semibold text-gray-700 mb-3">Change Password</h2>
+          <ChangePasswordForm username={username} />
+        </Card>
+      )}
+
       {/* Quick links */}
       <Card className="mb-4">
         <h2 className="text-sm font-semibold text-gray-700 mb-3">Quick Links</h2>
         <div className="space-y-2">
+          {regionScope.dashboardPath && (
+            <Link
+              href={regionScope.dashboardPath}
+              className="flex items-center justify-between py-2 text-sm text-red-700 hover:text-red-900 transition-colors"
+            >
+              <span>My Region Dashboard</span>
+              <svg className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </Link>
+          )}
+          <Link href="/notifications" className="flex items-center justify-between py-2 text-sm text-gray-700 hover:text-brand-green transition-colors">
+            <span>Notifications</span>
+            <svg className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
           <Link href="/members/tasks" className="flex items-center justify-between py-2 text-sm text-gray-700 hover:text-brand-green transition-colors">
             <span>My Tasks</span>
             <svg className="w-4 h-4 text-gray-300" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">

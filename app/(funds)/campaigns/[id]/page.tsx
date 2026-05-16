@@ -10,17 +10,20 @@ import { ImpactCard } from '@/components/shared/ImpactCard'
 import { Button } from '@/components/ui/Button'
 import { hasPermission } from '@/lib/auth/roles'
 import { formatPKR, formatDate } from '@/lib/utils'
+import { CampaignStatusActions } from '@/components/campaigns/CampaignStatusActions'
 
-export default async function CampaignDetailPage({ params }: { params: { id: string } }) {
+export default async function CampaignDetailPage(props: PageProps<'/campaigns/[id]'>) {
+  const { id } = await props.params
+
   const [campaign, member] = await Promise.all([
-    getCampaignById(params.id).catch(() => null),
+    getCampaignById(id).catch(() => null),
     getCurrentMember(),
   ])
 
   if (!campaign || !member) notFound()
 
   const donations = hasPermission(member.role, 'funds:read_all')
-    ? (await getDonations()).filter(d => d.campaign_id === params.id)
+    ? (await getDonations()).filter(d => d.campaign_id === id)
     : []
 
   return (
@@ -54,6 +57,13 @@ export default async function CampaignDetailPage({ params }: { params: { id: str
         />
       </Card>
 
+      {hasPermission(member.role, 'campaigns:write') && (
+        <CampaignStatusActions
+          campaignId={id}
+          currentStatus={campaign.status as 'active' | 'completed' | 'cancelled'}
+        />
+      )}
+
       {/* Impact Card */}
       <div className="mb-4">
         <h2 className="font-semibold text-gray-900 mb-3">Impact Summary</h2>
@@ -68,7 +78,7 @@ export default async function CampaignDetailPage({ params }: { params: { id: str
 
       {/* Add donation button */}
       {hasPermission(member.role, 'funds:add_donation') && campaign.status === 'active' && (
-        <Link href={`/donations/new?campaign=${params.id}`}>
+        <Link href={`/donations/new?campaign=${id}`}>
           <Button fullWidth className="mb-4">Add Donation to This Campaign</Button>
         </Link>
       )}

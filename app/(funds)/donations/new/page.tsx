@@ -1,14 +1,16 @@
 'use client'
+
 import { useState, useTransition } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { TopBar } from '@/components/shared/TopBar'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { ErrorMessage } from '@/components/ui/Misc'
-import { Card } from '@/components/ui/Card'
 import { addDonation } from '@/modules/funds/actions'
 import { formatPKR } from '@/lib/utils'
+import type { ReceiptData } from '@/lib/utils/receipt'
+import { DonationSuccess } from './DonationSuccess'
 
 const CHANNELS = [
   { value: 'easypaisa', label: 'Easypaisa — ایزی پیسہ' },
@@ -27,52 +29,42 @@ const REGIONS = [
 ]
 
 export default function NewDonationPage() {
-  const router = useRouter()
   const searchParams = useSearchParams()
   const campaignId = searchParams.get('campaign')
 
   const [error, setError] = useState('')
-  const [receipt, setReceipt] = useState<string | null>(null)
+  const [receipt, setReceipt] = useState<ReceiptData | null>(null)
   const [amount, setAmount] = useState('')
   const [isPending, startTransition] = useTransition()
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError('')
-    if (!amount || Number(amount) <= 0) { setError('Please enter a valid amount'); return }
+    if (!amount || Number(amount) <= 0) {
+      setError('Please enter a valid amount')
+      return
+    }
 
     startTransition(async () => {
       try {
         const result = await addDonation(new FormData(e.currentTarget))
-        setReceipt(result.receiptNumber)
-      } catch (err: any) {
-        setError(err.message)
+        setReceipt(result.receipt)
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Failed to record donation')
       }
     })
   }
 
   if (receipt) {
     return (
-      <div className="page-content px-4 pb-8 flex flex-col items-center justify-center min-h-[80vh]">
-        <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mb-4">
-          <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h2 className="text-xl font-bold text-gray-900 mb-1">Donation Recorded!</h2>
-        <p className="text-sm text-gray-500 mb-4">جزاکم اللہ خیرا</p>
-        <Card className="w-full text-center mb-6">
-          <p className="text-xs text-gray-400 mb-1">Receipt Number</p>
-          <p className="font-mono text-lg font-bold text-brand-green">{receipt}</p>
-          <p className="text-xs text-gray-400 mt-1">Share with donor for their records</p>
-        </Card>
-        <Button fullWidth onClick={() => router.push('/campaigns')} size="lg">
-          Back to Campaigns
-        </Button>
-        <Button fullWidth variant="ghost" onClick={() => { setReceipt(null); setAmount('') }} className="mt-2">
-          Add Another Donation
-        </Button>
-      </div>
+      <DonationSuccess
+        receipt={receipt}
+        onAddAnother={() => {
+          setReceipt(null)
+          setAmount('')
+          setError('')
+        }}
+      />
     )
   }
 
@@ -85,7 +77,11 @@ export default function NewDonationPage() {
             Linked to active campaign
           </div>
         )}
-        {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
+        {error && (
+          <div className="mb-4">
+            <ErrorMessage message={error} />
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {campaignId && <input type="hidden" name="campaign_id" value={campaignId} />}

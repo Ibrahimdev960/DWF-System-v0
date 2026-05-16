@@ -1,0 +1,22 @@
+-- ============================================================
+-- DWF — Email sign-up without verification (hosted Supabase)
+-- Migration: 004_auth_auto_confirm_email.sql
+-- ============================================================
+--
+-- On hosted Supabase, the SQL Editor cannot modify the auth schema
+-- (ERROR 42501: permission denied for schema auth). That is expected.
+--
+-- Do this in the Dashboard instead (required):
+--   Authentication → Providers → Email
+--   → Turn OFF "Confirm email"
+--   → Save
+--
+-- Optional — if users were created while confirmation was ON:
+--   Authentication → Users → open user → confirm email manually, OR
+--   delete and re-create after turning Confirm email off.
+--
+-- Local/self-hosted only: you may run auth.users UPDATE + trigger scripts
+-- with a superuser role; not supported via hosted SQL Editor.
+-- ============================================================
+
+SELECT 1 AS dwf_004_auth_config_note;

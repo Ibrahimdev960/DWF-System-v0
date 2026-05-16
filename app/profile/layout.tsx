@@ -1,15 +1,5 @@
-import { redirect } from 'next/navigation'
-import { getCurrentMember } from '@/modules/auth/actions'
-import { BottomNav } from '@/components/shared/BottomNav'
+import { AuthenticatedLayout } from '@/components/layout/AuthenticatedLayout'
 
-export default async function ProfileLayout({ children }: { children: React.ReactNode }) {
-  const member = await getCurrentMember()
-  if (!member) redirect('/login')
-  if (!member.is_approved) redirect('/pending-approval')
-  return (
-    <>
-      {children}
-      <BottomNav role={member.role} />
-    </>
-  )
+export default function ProfileLayout({ children }: { children: React.ReactNode }) {
+  return <AuthenticatedLayout>{children}</AuthenticatedLayout>
 }
