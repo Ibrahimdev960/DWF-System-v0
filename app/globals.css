@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@theme {
+  --color-brand-dark: #0f1923;
+  --color-brand-green: #5ec9a0;
+  --color-brand-muted: #7a9aaa;
+  --color-brand-light: #b0cdd8;
+  --max-width-mobile: 390px;
+}
+
 :root {
   --font-sans: 'Geist', system-ui, sans-serif;
 }
@@ -14,7 +22,6 @@ body {
 }
 
 .page-content {
-  padding-top: 56px;
   padding-bottom: 80px;
   min-height: 100vh;
 }

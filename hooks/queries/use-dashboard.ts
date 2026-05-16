@@ -5,10 +5,10 @@ import { queryKeys } from '@/lib/react-query/keys'
 import { apiGet } from '@/lib/react-query/fetch'
 import type { DashboardData } from '@/lib/data/dashboard'
 
-export function useDashboardQuery() {
+export function useDashboardQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.dashboard,
     queryFn: () => apiGet<DashboardData>('/api/dashboard'),
-    staleTime: 30 * 1000,
+    enabled,
   })
 }

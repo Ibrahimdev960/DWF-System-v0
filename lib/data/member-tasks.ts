@@ -1,4 +1,5 @@
 import { createServerClient } from '@/lib/supabase/server'
+import { toPaginatedResult, type PaginatedResult } from '@/lib/api/pagination'
 
 export type MemberTaskRow = {
   id: string
@@ -32,4 +33,24 @@ export async function fetchMemberTasks(options: { assignedToMe: boolean; userId:
   const { data, error } = await query
   if (error) throw new Error(error.message)
   return data ?? []
+}
+
+export async function fetchMemberTasksPage(
+  options: { assignedToMe: boolean; userId: string },
+  limit: number,
+  offset: number
+): Promise<PaginatedResult<MemberTaskRow>> {
+  const supabase = await createServerClient()
+  let query = supabase
+    .from('member_tasks')
+    .select(TASK_SELECT, { count: 'exact' })
+    .order('due_date', { ascending: true, nullsFirst: false })
+
+  if (options.assignedToMe) {
+    query = query.eq('assigned_to', options.userId)
+  }
+
+  const { data, error, count } = await query.range(offset, offset + limit - 1)
+  if (error) throw new Error(error.message)
+  return toPaginatedResult((data ?? []) as unknown as MemberTaskRow[], count ?? 0, limit, offset)
 }

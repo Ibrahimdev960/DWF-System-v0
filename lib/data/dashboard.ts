@@ -1,6 +1,7 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { hasPermission } from '@/lib/auth/roles'
 import { getRegionScope } from '@/lib/auth/region-scope'
+import { effectiveCollectedAmountPkr } from '@/lib/funds/campaign-collected'
 import type { CurrentMember } from '@/modules/auth/actions'
 
 export type DashboardTask = {
@@ -82,7 +83,7 @@ export async function fetchDashboardData(member: CurrentMember): Promise<Dashboa
     supabase
       .from('campaigns')
       .select(
-        'id, title_en, title_ur, status, collected_amount_pkr, target_amount_pkr, families_helped, target_families'
+        'id, title_en, title_ur, status, collected_amount_pkr, target_amount_pkr, families_helped, target_families, donations(amount_pkr), distributions(amount_pkr)'
       )
       .order('created_at', { ascending: false })
       .limit(showFunds ? 12 : 6),
@@ -114,7 +115,21 @@ export async function fetchDashboardData(member: CurrentMember): Promise<Dashboa
       : Promise.resolve({ count: null, error: null }),
   ])
 
-  const campaigns = (campaignsRes.data ?? []) as DashboardCampaign[]
+  const rawCampaigns = (campaignsRes.data ?? []) as (DashboardCampaign & {
+    donations?: { amount_pkr: number | string }[] | null
+    distributions?: { amount_pkr: number | string }[] | null
+  })[]
+  const campaigns: DashboardCampaign[] = rawCampaigns.map(row => {
+    const { donations, distributions, ...rest } = row
+    return {
+      ...rest,
+      collected_amount_pkr: effectiveCollectedAmountPkr({
+        collected_amount_pkr: row.collected_amount_pkr,
+        donations,
+        distributions,
+      }),
+    }
+  })
   const activeCampaigns = campaigns.filter(c => c.status === 'active')
   const notifications = (notificationsRes.data ?? []) as DashboardNotification[]
 

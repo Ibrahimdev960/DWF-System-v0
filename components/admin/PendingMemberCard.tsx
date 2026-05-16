@@ -3,6 +3,7 @@
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Card } from '@/components/ui/Card'
+import { MemberAvatar } from '@/components/ui/MemberAvatar'
 import { Button } from '@/components/ui/Button'
 import { formatDate } from '@/lib/utils'
 import { approveMember, rejectMember } from '@/modules/members/actions'
@@ -29,9 +30,7 @@ export function PendingMemberCard({ member }: { member: PendingMember }) {
   return (
     <Card>
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-sm font-bold text-gray-600 flex-shrink-0">
-          {(member.full_name_en ?? 'M').charAt(0)}
-        </div>
+        <MemberAvatar name={member.full_name_en} size="sm" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium text-gray-900">{member.full_name_en ?? 'Unnamed'}</p>
           <p className="text-xs text-gray-500">{member.phone}</p>

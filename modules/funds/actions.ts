@@ -58,7 +58,7 @@ export async function addDonation(formData: FormData): Promise<AddDonationResult
 
   const [campaignRes, regionRes] = await Promise.all([
     campaignId
-      ? supabase.from('campaigns').select('title_en').eq('id', campaignId).single()
+      ? supabase.from('campaigns').select('title_en, title_ur').eq('id', campaignId).single()
       : Promise.resolve({ data: null }),
     regionId
       ? supabase.from('regions').select('name_en').eq('id', regionId).single()
@@ -78,6 +78,7 @@ export async function addDonation(formData: FormData): Promise<AddDonationResult
     amountPkr,
     channel,
     campaignTitle: campaignRes.data?.title_en ?? 'General Fund',
+    campaignTitleUr: campaignRes.data?.title_ur ?? null,
     region: regionRes.data?.name_en ?? 'All Regions',
     donatedAt: inserted.donated_at ?? new Date().toISOString(),
   }
@@ -136,12 +137,29 @@ export async function getDonations() {
   const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('donations')
-    .select('*, campaigns(title_en), regions(name_en)')
+    .select('*, campaigns(title_en, title_ur), regions(name_en)')
     .order('donated_at', { ascending: false })
-    .limit(50)
 
   if (error) throw new Error(error.message)
   return data ?? []
+}
+
+/** Ramadan / central-treasury report distributions (expenditure, not donations) */
+export async function getCentralTreasuryDistributions() {
+  const supabase = await createServerClient()
+  const { data, error } = await supabase
+    .from('distributions')
+    .select('*, campaigns(title_en, title_ur), regions(name_en, name_ur)')
+    .like('notes', '%[مرکزی خزانہ رپورٹ]%')
+    .order('distributed_at', { ascending: true })
+
+  if (error) throw new Error(error.message)
+  const rows = data ?? []
+  return rows.sort((a, b) => {
+    const na = Number(a.notes?.match(/رمضان-(\d+)/)?.[1] ?? 99)
+    const nb = Number(b.notes?.match(/رمضان-(\d+)/)?.[1] ?? 99)
+    return na - nb
+  })
 }
 
 export const getCampaigns = cache(fetchCampaigns)

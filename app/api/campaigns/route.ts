@@ -1,14 +1,17 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getSessionMember, unauthorized, forbidden } from '@/lib/api/session'
-import { fetchCampaigns } from '@/lib/data/campaigns'
+import { fetchCampaignsPage } from '@/lib/data/campaigns'
+import { parsePaginationParams } from '@/lib/api/pagination'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const member = await getSessionMember()
   if (!member) return unauthorized()
   if (!member.is_approved) return forbidden()
 
-  const campaigns = await fetchCampaigns()
-  return NextResponse.json(campaigns, {
+  const { limit, offset } = parsePaginationParams(request.nextUrl.searchParams)
+  const result = await fetchCampaignsPage(limit, offset)
+
+  return NextResponse.json(result, {
     headers: {
       'Cache-Control': 'private, max-age=60, stale-while-revalidate=120',
     },

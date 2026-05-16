@@ -3,7 +3,7 @@ import { memo, useMemo } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { canAccessCases } from '@/lib/auth/roles'
+import { canAccessCases, hasPermission } from '@/lib/auth/roles'
 import type { Role } from '@/lib/supabase/types'
 
 const NavIcon = ({ path }: { path: string }) => {
@@ -22,9 +22,14 @@ const NavIcon = ({ path }: { path: string }) => {
       <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
     </svg>
   )
-  if (path === '/members') return (
+  if (path === '/donations') return (
     <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+    </svg>
+  )
+  if (path === '/members/tasks') return (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
     </svg>
   )
   return (
@@ -46,7 +51,8 @@ export const BottomNav = memo(function BottomNav({ role }: BottomNavProps) {
       { path: '/', label: 'Home' },
       { path: '/campaigns', label: 'Campaigns' },
       ...(canAccessCases(role) ? [{ path: '/cases', label: 'Cases' }] : []),
-      { path: '/members', label: 'Members' },
+      ...(hasPermission(role, 'funds:read_all') ? [{ path: '/donations', label: 'Donations' }] : []),
+      { path: '/members/tasks', label: 'Tasks' },
       { path: '/profile', label: 'Profile' },
     ],
     [role]
@@ -56,7 +62,12 @@ export const BottomNav = memo(function BottomNav({ role }: BottomNavProps) {
     <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-mobile bg-white border-t border-gray-100 z-40">
       <div className="flex items-center justify-around py-2 px-2">
         {tabs.map(tab => {
-          const isActive = tab.path === '/' ? pathname === '/' : pathname.startsWith(tab.path)
+          const isActive =
+            tab.path === '/'
+              ? pathname === '/'
+              : tab.path === '/members/tasks'
+                ? pathname.startsWith('/members/tasks')
+                : pathname.startsWith(tab.path)
           return (
             <Link
               key={tab.path}

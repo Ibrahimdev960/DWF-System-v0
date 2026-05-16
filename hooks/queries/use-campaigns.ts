@@ -1,10 +1,9 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/react-query/keys'
-import { apiGet } from '@/lib/react-query/fetch'
+import { usePaginatedApiQuery, flattenPages, pageMeta } from '@/lib/react-query/infinite'
 
-type CampaignRow = {
+export type CampaignRow = {
   id: string
   title_en: string
   title_ur: string
@@ -17,10 +16,21 @@ type CampaignRow = {
   regions?: { name_en: string; name_ur: string } | null
 }
 
-export function useCampaignsQuery() {
-  return useQuery({
+export function useCampaignsInfiniteQuery(enabled = true) {
+  const query = usePaginatedApiQuery<CampaignRow>({
     queryKey: queryKeys.campaigns.all,
-    queryFn: () => apiGet<CampaignRow[]>('/api/campaigns'),
-    staleTime: 60 * 1000,
+    path: '/api/campaigns',
+    enabled,
   })
+
+  const campaigns = flattenPages(query.data?.pages)
+  const meta = pageMeta(query.data?.pages)
+
+  return { ...query, campaigns, ...meta }
+}
+
+/** @deprecated Use useCampaignsInfiniteQuery */
+export function useCampaignsQuery(enabled = true) {
+  const { campaigns, isLoading, isFetching, isError, error } = useCampaignsInfiniteQuery(enabled)
+  return { data: campaigns, isLoading, isFetching, isError, error }
 }

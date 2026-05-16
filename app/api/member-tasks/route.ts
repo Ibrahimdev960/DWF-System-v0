@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionMember, unauthorized, forbidden } from '@/lib/api/session'
-import { fetchMemberTasks } from '@/lib/data/member-tasks'
+import { fetchMemberTasksPage } from '@/lib/data/member-tasks'
+import { parsePaginationParams } from '@/lib/api/pagination'
 
 export async function GET(request: NextRequest) {
   const member = await getSessionMember()
@@ -8,12 +9,14 @@ export async function GET(request: NextRequest) {
   if (!member.is_approved) return forbidden()
 
   const mineOnly = request.nextUrl.searchParams.get('mine') === '1'
-  const tasks = await fetchMemberTasks({
-    assignedToMe: mineOnly,
-    userId: member.id,
-  })
+  const { limit, offset } = parsePaginationParams(request.nextUrl.searchParams)
+  const result = await fetchMemberTasksPage(
+    { assignedToMe: mineOnly, userId: member.id },
+    limit,
+    offset
+  )
 
-  return NextResponse.json(tasks, {
+  return NextResponse.json(result, {
     headers: {
       'Cache-Control': 'private, max-age=20, stale-while-revalidate=40',
     },
